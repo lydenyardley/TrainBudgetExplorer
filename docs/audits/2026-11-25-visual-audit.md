@@ -52,7 +52,7 @@ Not rechecked, and not filed: a two-ticket row (none in the Grantham list at £2
 ### 2. Show the list, or say why not, when JavaScript is off
 **Severity:** P1
 **Where:** station page, built HTML
-**Problem:** the built station page contains two `<tr>` elements and no `<noscript>`. With scripts blocked the page shows the summary, the sort headers and an empty body, while the slider, ticket-type buttons and destination chips still look usable. This was filed on 21 October and again on 11 November and is unchanged.
+**Problem:** the built station page contains two `<tr>` elements and no `<noscript>`. With scripts blocked the page shows the summary, the sort headers and an empty body, while the slider, ticket-type buttons and destination chips still look usable. This was filed on 21 October and again on 11 November and is unchanged. The 11 November reading also saw the railcard select empty and the slider help reading "Stops at £122.00" where the live page read £74.00; the 25 November pass did not re-read either.
 **Fix:** write page 1 of the list into the HTML at build time from the same payload (the rows already exist there), or at minimum a visible line that the list needs JavaScript plus disabled controls and no sort headers.
 
 ### 3. Say single or return on the row, and for a party say "for two"
@@ -112,7 +112,7 @@ Not rechecked, and not filed: a two-ticket row (none in the Grantham list at £2
 ### 12. Lead the provenance panel with a sentence a traveller can read
 **Severity:** P2
 **Where:** station page, "Where these prices come from, and how they were calculated"
-**Problem:** the disclosure is 3,299 characters of pipeline prose: "the cheapest displayable standard-class fare", "ITX placeholders", "Current DTD RR route, ticket, location and total-ban rules are checked", "62 priced flows had no station name in the feed". The product's promise is that it publishes its limits, so the detail belongs, but it currently opens with the machinery instead of the answer.
+**Problem:** the disclosure is 3,299 characters of pipeline prose: "the cheapest displayable standard-class fare", "ITX placeholders", "Current DTD RR route, ticket, location and total-ban rules are checked", "62 priced flows had no station name in the feed". The 11 November pass also caught "Prices from the National Rail Data Portal DTD fares feed", "Interchange names: build day only", "Feed record (technical details)" and "Stops at £88.00 for one adult, in Single". The product's promise is that it publishes its limits, so the detail belongs, but it currently opens with the machinery instead of the answer.
 **Fix:** open with three plain sentences (what a price is, what is left out and why, how fresh it is), then keep the existing text under a labelled "Technical detail" sub-block.
 
 ### 13. Keep the result visible while filters change it
@@ -198,6 +198,13 @@ Not rechecked, and not filed: a two-ticket row (none in the Grantham list at £2
 
 ## Status of the 11 November audit
 
+`docs/audits/2026-11-11-visual-audit.md` was folded into this review and deleted on
+28 November 2026, so this file is now the whole record of what that pass asked.
+Its 21 tasks are the table below; the two of them no numbered item takes are
+written out under it; its screens, its exclusions and its 21 October tally follow;
+and the detail its tasks carried that the items above do not repeat is filed with
+the item it belongs to.
+
 | 11 Nov task | Status today | Where now |
 |---|---|---|
 | 1. Open the timetable on today | Fixed | Default is Wed 25 Nov |
@@ -213,16 +220,72 @@ Not rechecked, and not filed: a two-ticket row (none in the Grantham list at £2
 | 11. Raw HTML on privacy | Open | Item 17 |
 | 12. Feed and build jargon | Open | Items 12 and 11 |
 | 13. Retitle the chooser list | Open | Item 11 |
-| 14. Confirm a change of day | Open | The heading still never names the day |
+| 14. Confirm a change of day | Open | "The day the heading never names", below |
 | 15. Normal-case station names | Open | Item 11 |
 | 16. Columns in place | Open | Item 18 |
 | 17. Label the theme toggle | Open | Item 20 |
 | 18. Hide keyboard hints on phones | Addressed in CSS, not confirmed on a phone | |
 | 19. Tidy the shortlist dock | Open | Item 9 |
 | 20. Unusable page button | Open | Item 19 |
-| 21. Rank chooser matches | Open | "lin" still returns Lincoln, Darlington, Flint, Stirling before Stamford Lincs |
+| 21. Rank chooser matches | Open | "Ranking the chooser's matches", below: "lin" still returns Lincoln, Darlington, Flint, Stirling before Stamford Lincs |
 
 Four findings are new here: the phone timetable collapse (item 1), the 320 px header clipping (item 15), the picker's missing dismiss control (item 22) and the provenance wall (item 12). None of them was measured in the earlier passes.
+
+### The two 11 November asks no numbered item takes
+
+**The day the heading never names.** Filed on 21 October (task 21) and again on
+11 November (task 14), and still open: switching "Times for" to Tue 17 Nov changed
+nothing visible, and the heading named no day on 11 November nor on 25 November.
+The fix those passes asked for is the day in the heading ("on Tue 17 Nov") or a
+line after a change ("Times updated for Tue 17 Nov").
+
+**Ranking the chooser's matches by what the name starts with.** Typing "lin" put
+Lincoln, Darlington, Flint and Stirling ahead of names containing "Lincs" on
+11 November, and the same four still led Stamford Lincs on 25 November. The fix is
+names that start with the typed text first, then word starts, then other matches.
+
+### What the 11 November pass covered that this one did not repeat
+
+Thirty-one states at 1440 x 900 and 390 x 844 (touch, iPhone user agent), on
+Grantham with Leeds as a busy second: the chooser default, "lin", "zzzz",
+`?budget=42` and JavaScript off; the station page default, first screen, light
+theme, "Filter this list" open, "More types" open, `?types=heritage`, `?card=YNG`,
+`?party=2`, `?mode=single`, `?mode=anytime`, `?budget=122` and its page 2,
+`?budget=1`, a first row expanded, a two-place shortlist and its Share panel, the
+origin picker open and typed into, every disclosure open, another day, JavaScript
+off, keyboard focus after five Tabs, Leeds, sorted by Time, privacy, and the
+unknown-station address. Those captures were taken and removed on 26 November 2026
+rather than committed. The states this review's own table does not list were not
+re-measured on 25 November, and nothing the earlier pass measured is dropped here.
+
+Both passes left out the same things on purpose: the seller's page behind
+"Tickets" is outside the site, headless Chromium blocks the clipboard so a
+successful Copy was never checked, no two-ticket row came up in the Grantham or
+Leeds lists, and there is no loading state to see because the data is inline.
+
+Contrast was measured on the chooser, the station page and the privacy page in
+both themes on 11 November with no failure; the 25 November pass re-measured the
+station page only, in both themes, with the same result.
+
+### The 21 October tally, and the 11 November items it left unrefiled
+
+Of the 24 tasks in the 21 October pass: 3 fixed, 6 partly fixed, 12 still open,
+2 not rechecked and 1 no longer applies. The 12 open ones became the 11 November
+tasks that the table above follows. The partly-fixed ones the 11 November pass did
+not refile are these:
+
+| 21 Oct task | 11 November reading |
+|---|---|
+| 6. The active destination type is visible | Partly fixed: the phone filter summary names "Destination: World heritage" |
+| 11. Notes between the filter and the results | Partly fixed: the keyboard-hint line is hidden on a coarse pointer (see "What is working") |
+| 13. Station picker behaviour | Partly fixed: typed text stays in the heading and the list is labelled; item 22 takes the missing dismiss control |
+| 15. Smallest text sizes | Partly fixed: the smallest text is 12 px, up from about 9 px |
+| 17. Honest pagination | Partly fixed: "1 of 4 pages", centred; item 19 takes the disabled control |
+| 22. Theme toggle and footer links | Partly fixed: the footer links are spaced; item 20 takes the label |
+
+The two not rechecked were the two-ticket row and the clipboard copy above; the
+one that no longer applies is the single-station chooser, because the live site
+prices every station.
 
 ## Severity count
 
