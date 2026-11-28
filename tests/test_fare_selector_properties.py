@@ -12,7 +12,9 @@ pin one record each. These pin the rule: any fare, not the one someone wrote.
 
 from __future__ import annotations
 
+import tempfile
 import unittest
+from pathlib import Path
 
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
@@ -30,6 +32,7 @@ from trainbudget.fares.atoc_fare_declarations import (
     is_not_for_public_sale,
 )
 from trainbudget.fares.atoc_fares import FaresDb
+from trainbudget.feeds.make_synthetic_feed import build_synthetic_feed
 
 MANY = settings(deadline=None, suppress_health_check=[HealthCheck.too_slow], max_examples=50)
 
@@ -232,6 +235,72 @@ class SoldToOneAdultTest(unittest.TestCase):
         )
         self.assertTrue(ticket.sold_to_one_adult)
         self.assertIsNone(STRICT_RETURN(CLEAN_FARE, ticket))
+
+
+class UnionSelectorTest(unittest.TestCase):
+    """"Every place the page can price" is its three modes and nothing else.
+
+    The union exists so the chooser and the coverage report cannot measure
+    different sets (audit A1), and its tally rides on one mode because the
+    three share a loop (audit A3). Both are relations between the union and its
+    parts, which is what makes them checkable over any budget rather than the
+    one a test picked.
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._tmp = tempfile.TemporaryDirectory()
+        feed = build_synthetic_feed(
+            Path(cls._tmp.name) / "fares",
+            include_real_shapes=True,
+            include_restrictions=True,
+        )
+        cls.db = FaresDb().load_feed(feed)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls._tmp.cleanup()
+
+    def _parts(self, budget: int) -> set[str]:
+        return {
+            row.crs
+            for query in (
+                self.db.page_destinations_within,
+                self.db.page_single_destinations_within,
+                self.db.publishable_destinations_within,
+            )
+            for row in query("GRN", budget)
+        }
+
+    @MANY
+    @given(st.integers(min_value=0, max_value=200_000))
+    def test_the_union_is_exactly_its_three_modes(self, budget: int) -> None:
+        union = {row.crs for row in self.db.priced_destinations_within("GRN", budget)}
+        self.assertEqual(union, self._parts(budget))
+
+    @MANY
+    @given(st.integers(min_value=0, max_value=200_000))
+    def test_a_destination_priced_twice_is_named_once(self, budget: int) -> None:
+        rows = self.db.priced_destinations_within("GRN", budget)
+        self.assertEqual(len({row.crs for row in rows}), len(rows))
+
+    @MANY
+    @given(st.integers(min_value=0, max_value=200_000), st.integers(min_value=0, max_value=200_000))
+    def test_a_larger_budget_keeps_every_priced_place(self, low: int, extra: int) -> None:
+        cheap = {row.crs for row in self.db.priced_destinations_within("GRN", low)}
+        dearer = {row.crs for row in self.db.priced_destinations_within("GRN", low + extra)}
+        self.assertLessEqual(cheap, dearer)
+
+    @MANY
+    @given(st.integers(min_value=0, max_value=200_000))
+    def test_the_union_counts_an_unnameable_row_once(self, budget: int) -> None:
+        # The three modes share the loop that drops a destination the feed
+        # cannot name, so a tally riding on all three would multiply it.
+        union_tally: dict[str, int] = {}
+        single_tally: dict[str, int] = {}
+        self.db.priced_destinations_within("GRN", budget, tally=union_tally)
+        self.db.page_destinations_within("GRN", budget, tally=single_tally)
+        self.assertEqual(union_tally, single_tally)
 
 
 if __name__ == "__main__":
