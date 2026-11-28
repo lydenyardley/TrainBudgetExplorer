@@ -76,6 +76,10 @@ FAST_MODULES = (
     "tools.test_check_known_fares",
     # Hypothesis reads the fixed-width records against RSPS5045 in about a second.
     "tests.test_fare_parsing_properties",
+    "tests.test_payload_properties",
+    "tests.test_fare_selector_properties",
+    "tests.test_calling_point_properties",
+    "tests.test_station_route_properties",
 )
 
 #: The wall clock `--fast`'s unit step may take before the command fails naming
