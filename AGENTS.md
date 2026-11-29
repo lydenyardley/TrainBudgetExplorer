@@ -8,17 +8,16 @@ suite is Node.
 ## Run this first
 
 ```
-python -m tools.verify --fast      # the page, payload and chooser modules, under a five-minute ceiling
+python -m tools.verify --fast      # the page, payload and chooser modules, under an eight-minute ceiling
 python -m tools.verify --full      # every unit test, the type check, and the page's JavaScript parsed
 python -m tools.verify --browser   # the demo and shape builds, then tests/browser_test.cjs
 ```
 
 `--fast` is the page's own modules and the checks that speak for the release --
-**330 tests, 70-182 s** measured 24-25 and 28 October 2026 and re-measured
-11, 12, 14 and 16 November 2026, the spread being the fare gate's three builds
-and the machine -- and it fails when its unit step
-passes the five-minute ceiling, so a module added to the list is a decision rather than a
-drift. `--full` is every
+**363 tests, 70-393 s** measured 24 October to 29 November 2026, the spread being
+the fare gate's three builds and the machine -- and it fails when its unit step
+passes the eight-minute ceiling, so a module added to the list is a decision
+rather than a drift. `--full` is every
 module including the feed-scale ones, **35 min** measured 15 October 2026. Both
 figures are dated and reproducible in `docs/build-performance-findings.md`. A step
 that could not run (node missing, mypy missing, actionlint missing, a build that

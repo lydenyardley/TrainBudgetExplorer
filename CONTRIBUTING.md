@@ -119,7 +119,7 @@ worse trade than a linter the older history is honestly outside of.
 ## Run the tests
 
 ```
-python -m tools.verify --fast      # the page, payload and chooser modules, under a five-minute ceiling
+python -m tools.verify --fast      # the page, payload and chooser modules, under an eight-minute ceiling
 python -m tools.verify --full      # every unit test, the type check, which is what the deploy workflow runs
 python -m tools.verify --browser   # the demo and shape builds, then the Playwright suite
 ```

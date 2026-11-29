@@ -713,13 +713,20 @@ the same 300 tests near 160 s there.
 
 | Item | Closed by | Held by |
 |---|---|---|
-| Whether `--fast`'s 300 s ceiling still fits, now that `tools/test_check_known_fares` builds its fixture three times | it stays at the five minutes A5 of the 20 October 2026 audit asked for, and the record says what the margin is made of: 73-94 s for the 300 tests before the gate built three ways, 137-182 s after, of which 17 s is the builds and the rest this desktop | `tools/test_verify.py`'s `test_the_ceiling_is_the_five_minutes_the_audit_asked_for` pins the number, `tools/verify.py` states the measured spread beside it, and the runs are in `docs/build-performance-findings.md` |
+| Whether `--fast`'s 300 s ceiling still fits, now that `tools/test_check_known_fares` builds its fixture three times | it stayed at the five minutes A5 of the 20 October 2026 audit asked for until 29 November 2026, and the record says what the margin is made of: 73-94 s for the 300 tests before the gate built three ways, 137-182 s after, of which 17 s is the builds and the rest this desktop | `tools/test_verify.py`'s `test_the_ceiling_is_dated_with_the_slowest_measured_run` pins the number, `tools/verify.py` states the measured spread beside it, and the runs are in `docs/build-performance-findings.md` |
 
 **Refused: raising it to ten minutes.** The ceiling's job is that adding a module
 is a decision, and a trip is the question being asked. A higher number buys room
 for a slower machine by making a module that costs an extra 200 s invisible,
 which is the drift the audit asked to prevent. A machine slower than the figure
 was taken on is answered by measuring again, not by moving the number.
+
+**Re-dated 29 November 2026, by measuring again.** The loop reached 373 tests and
+measured 153.4 s, 270.4 s, 348.0 s and 392.9 s on one unchanged tree, so
+`FAST_CEILING` is 480 s. The swing is the desktop, not the suite: the same 48 tests took 5.9,
+9.8 and 39.6 s within the hour, and the four property modules that prompted the
+question cost 8.6 s of the loop. The refusal to go to ten minutes is unchanged,
+and the runs are in `docs/build-performance-findings.md`.
 
 **Refused: building two of the three sites.** Each build proves a verdict the
 others cannot: the timetable build is the dropped-by-rule warning, the fares-only
