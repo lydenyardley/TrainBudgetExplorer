@@ -15,27 +15,29 @@ import unittest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from trainbudget.build.build_assets import _slug_text, station_slugs_for, with_base
+from trainbudget.build.build_assets import station_slugs_for, with_base
 from trainbudget.fares.atoc_fare_declarations import Location
 
 MANY = settings(deadline=None, suppress_health_check=[HealthCheck.too_slow], max_examples=50)
 
-#: Names chosen so the collisions a real feed has are generated: two spellings
-#: of one name, a name that slugifies to nothing, and a name another build
-#: already wrote under a different CRS.
-NAMES = (
-    "NOTTINGHAM",
-    "Nottingham",
-    "ST. IVES",
-    "St Ives",
-    "BIRMINGHAM NEW STREET",
-    "Birmingham New Street",
-    "",
-    "A",
-    "Ünïcode",
-    "Radcliffe on Trent",
-    "NEWARK NGATE",
-)
+#: Names chosen so the collisions a real feed has are generated, two spellings
+#: of one name and a name that slugifies to nothing, beside the address each one
+#: gets when it stands alone. The table is the public answer ``station_slugs_for``
+#: gives for a one-station feed, so the slug rule is pinned without reaching into
+#: the private function that applies it.
+ADDRESSES = {
+    "NOTTINGHAM": "nottingham",
+    "Nottingham": "nottingham",
+    "ST. IVES": "st-ives",
+    "St Ives": "st-ives",
+    "BIRMINGHAM NEW STREET": "birmingham-new-street",
+    "Birmingham New Street": "birmingham-new-street",
+    "": "station",
+    "A": "a",
+    "Ünïcode": "n-code",
+    "Radcliffe on Trent": "radcliffe-on-trent",
+    "NEWARK NGATE": "newark-ngate",
+}
 
 
 def _locations() -> st.SearchStrategy[dict[str, Location]]:
@@ -44,17 +46,15 @@ def _locations() -> st.SearchStrategy[dict[str, Location]]:
     A dict whose key and record disagree is not a feed this code ever reads,
     and generating one would test the slug map against an input it cannot get.
     """
-    return st.lists(
-        st.tuples(
-            st.text(alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ", min_size=3, max_size=3),
-            st.sampled_from(NAMES),
-        ),
+    return st.dictionaries(
+        st.text(alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ", min_size=3, max_size=3),
+        st.sampled_from(sorted(ADDRESSES)),
         min_size=1,
         max_size=5,
-        unique_by=lambda pair: pair[0],
     ).map(
-        lambda pairs: {
-            crs: Location(nlc="0000", crs=crs, name=name, group_nlc="") for crs, name in pairs
+        lambda names: {
+            crs: Location(nlc="0000", crs=crs, name=name, group_nlc="")
+            for crs, name in names.items()
         }
     )
 
@@ -62,22 +62,13 @@ def _locations() -> st.SearchStrategy[dict[str, Location]]:
 class StationSlugTest(unittest.TestCase):
     @MANY
     @given(_locations())
-    def test_every_station_gets_one_address(self, locations: dict[str, Location]) -> None:
+    def test_each_station_gets_one_usable_address(self, locations: dict[str, Location]) -> None:
         slugs = station_slugs_for(locations)
-        self.assertEqual(set(slugs), set(locations))
-
-    @MANY
-    @given(_locations())
-    def test_two_stations_never_share_an_address(self, locations: dict[str, Location]) -> None:
+        self.assertEqual(set(slugs), set(locations), "a station has no address")
         # Two stations under one address is one page overwriting another, which
         # is how the A1 defect showed itself.
-        slugs = station_slugs_for(locations)
         self.assertEqual(len(set(slugs.values())), len(slugs), slugs)
-
-    @MANY
-    @given(_locations())
-    def test_an_address_is_a_path_segment(self, locations: dict[str, Location]) -> None:
-        for slug in station_slugs_for(locations).values():
+        for slug in slugs.values():
             self.assertRegex(slug, r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
             self.assertLess(len(slug), 120)
 
@@ -86,21 +77,18 @@ class StationSlugTest(unittest.TestCase):
     def test_the_feed_s_order_cannot_change_an_address(
         self, locations: dict[str, Location]
     ) -> None:
+        slugs = station_slugs_for(locations)
+        self.assertTrue(slugs, "an empty map would make this order test pass for free")
         reversed_input = dict(reversed(list(locations.items())))
-        self.assertEqual(station_slugs_for(locations), station_slugs_for(reversed_input))
+        self.assertEqual(slugs, station_slugs_for(reversed_input))
 
-    @MANY
-    @given(_locations())
-    def test_a_station_whose_name_is_unique_is_named_by_that_name(
-        self, locations: dict[str, Location]
-    ) -> None:
+    def test_a_station_alone_is_addressed_by_its_name(self) -> None:
         # Two spellings that slugify the same are not unique names, however
         # different the strings are: the address is the slug, not the name.
-        bases = [_slug_text(location.name) for location in locations.values()]
-        slugs = station_slugs_for(locations)
-        for crs, location in locations.items():
-            if bases.count(_slug_text(location.name)) == 1:
-                self.assertEqual(slugs[crs], _slug_text(location.name))
+        for name, address in ADDRESSES.items():
+            with self.subTest(name=name):
+                alone = {"AAA": Location(nlc="0000", crs="AAA", name=name, group_nlc="")}
+                self.assertEqual(station_slugs_for(alone), {"AAA": address})
 
 
 class WithBaseTest(unittest.TestCase):

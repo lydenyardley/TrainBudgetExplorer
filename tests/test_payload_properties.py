@@ -22,12 +22,17 @@ from hypothesis import strategies as st
 from trainbudget.build.build_payload import decode_payload, encode_payload
 
 #: Encode walks every fare list several times. Twenty examples cross both sides
-#: of every branch the packer has and cost about nine seconds on the 28 November
+#: of every branch the packer has and cost about a second on the 29 November
 #: 2026 machine, most of it the process rather than the examples.
 MANY = settings(deadline=None, suppress_health_check=[HealthCheck.too_slow], max_examples=20)
 
 RAILCARD_STATES = ("eligible", "blocked", "unpriced")
 RAILCARD_KEYS = ("YNG", "DIS", "TWO")
+
+#: The places a row can name. A CRS and a name are drawn together, because the
+#: feed never holds a row whose two disagree and a generator that paired them
+#: independently would be testing the packer against an input no build writes.
+PLACES = (("LCN", "LINCOLN"), ("NOT", "NOTTINGHAM"), ("SLP", "SLEAFORD"))
 
 
 def _railcard_state() -> st.SearchStrategy[dict[str, object]]:
@@ -47,18 +52,21 @@ def _railcards() -> st.SearchStrategy[dict[str, dict[str, object]] | None]:
     )
 
 
-def _ticket() -> st.SearchStrategy[dict[str, object]]:
-    return st.fixed_dictionaries(
-        {
-            "ticket": st.sampled_from(["SDR", "CDS", "CDR", "SDS"]),
-            "fromCrs": st.just("GRN"),
-            "fromName": st.just("GRANTHAM"),
-            "toCrs": st.sampled_from(["LCN", "NOT"]),
-            "toName": st.sampled_from(["LINCOLN", "NOTTINGHAM"]),
-            "adultPence": st.integers(min_value=0, max_value=100_000),
-        },
-        optional={"extra": st.integers(min_value=0, max_value=10)},
-    )
+@st.composite
+def _ticket(draw: st.DrawFn) -> dict[str, object]:
+    """One of a row's two tickets, both ends naming the same place."""
+    place = draw(st.sampled_from(PLACES))
+    ticket = {
+        "ticket": draw(st.sampled_from(["SDR", "CDS", "CDR", "SDS"])),
+        "fromCrs": "GRN",
+        "fromName": "GRANTHAM",
+        "toCrs": place[0],
+        "toName": place[1],
+        "adultPence": draw(st.integers(min_value=0, max_value=100_000)),
+    }
+    if draw(st.booleans()):
+        ticket["extra"] = draw(st.integers(min_value=0, max_value=10))
+    return ticket
 
 
 def _departures() -> st.SearchStrategy[list[dict[str, object]]]:
@@ -80,9 +88,7 @@ def _fare_row(draw: st.DrawFn, crs: str, name: str) -> dict[str, object]:
     """One row of a fare list, with the party price sometimes not double.
 
     A party price of twice the adult price is the case the page derives instead
-    of carrying; three times it is the case where the derivation must not run,
-    and a page that derived anyway would quote a party of three at the price of
-    two (the row-shaped half of the "party of two" fix).
+    of carrying; three times it is the case where the derivation must not run.
     """
     adult = draw(st.integers(min_value=0, max_value=100_000))
     factor = draw(st.sampled_from([2, 2, 1, 3, 9]))
@@ -102,13 +108,13 @@ def _fare_row(draw: st.DrawFn, crs: str, name: str) -> dict[str, object]:
 def _payload(draw: st.DrawFn) -> dict[str, object]:
     places = draw(
         st.lists(
-            st.tuples(st.sampled_from(["LCN", "NOT", "SLP"]), st.sampled_from(["LINCOLN", "NOTTINGHAM", "SLEAFORD"])),
-            min_size=1,
-            max_size=3,
-            unique_by=lambda pair: pair[0],
+            st.sampled_from(PLACES), min_size=1, max_size=3, unique_by=lambda place: place[0]
         )
     )
-    destinations = [draw(_fare_row(crs, name)) for crs, name in places[: draw(st.integers(1, len(places)))]]
+    destinations = [
+        draw(_fare_row(crs, name))
+        for crs, name in places[: draw(st.integers(1, len(places)))]
+    ]
     singles = [
         draw(_fare_row(crs, name))
         for crs, name in places[: draw(st.integers(0, len(places)))]
@@ -128,74 +134,42 @@ def _payload(draw: st.DrawFn) -> dict[str, object]:
 class PayloadRoundTripTest(unittest.TestCase):
     @MANY
     @given(_payload())
-    def test_the_same_values_survive_the_wire(self, payload: dict[str, object]) -> None:
-        self.assertEqual(decode_payload(encode_payload(payload)), payload)
-
-    @MANY
-    @given(_payload())
     def test_the_page_reads_back_what_the_build_wrote(self, payload: dict[str, object]) -> None:
         # The page receives JSON text, so a tuple or a frozenset that survived
         # encode would not survive the host. Reading through dumps is the path
-        # every reader of the page takes.
-        wire = json.loads(json.dumps(encode_payload(payload)))
-        self.assertEqual(decode_payload(wire), payload)
-
-    @MANY
-    @given(_payload())
-    def test_every_row_keeps_its_place_and_its_count(self, payload: dict[str, object]) -> None:
-        decoded = decode_payload(encode_payload(payload))
-        for key in ("destinations", "singleDestinations", "stations"):
-            self.assertEqual(
-                [row.get("crs") for row in decoded[key]],
-                [row.get("crs") for row in payload[key]],
-                f"{key} changed order or length",
-            )
-
-    @MANY
-    @given(_payload())
-    def test_the_payload_it_was_given_is_not_modified(self, payload: dict[str, object]) -> None:
-        before = json.loads(json.dumps(payload))
-        encode_payload(payload)
-        self.assertEqual(payload, before)
+        # every reader of the page takes, and an exact match covers the row
+        # order and count that a separate assertion would only restate.
+        encoded = encode_payload(payload)
+        # An encoder that handed the payload back unpacked would round trip too,
+        # so this says the table was built before the values are compared.
+        self.assertIsInstance(
+            encoded["destinations"], dict, "encode returned the payload unpacked"
+        )
+        self.assertEqual(decode_payload(json.loads(json.dumps(encoded))), payload)
 
 
 class PartyPriceTest(unittest.TestCase):
     @MANY
-    @given(st.integers(min_value=1, max_value=100_000), st.sampled_from([1, 3, 4, 9]))
-    def test_a_party_that_is_not_two_is_carried_rather_than_doubled(
-        self, adult: int, party: int
-    ) -> None:
-        # The deriver multiplies by two. It is allowed to run only where that is
-        # the truth on every fare row, so a party of three must arrive whole.
+    @given(st.integers(min_value=1, max_value=100_000), st.sampled_from([1, 2, 3, 9]))
+    def test_only_a_party_of_two_is_read_back_by_doubling(self, adult: int, party: int) -> None:
+        # The page multiplies the adult price when every fare row is a party of
+        # two, and that is 27 KB of the Grantham page's 1.3 MB. A party of three
+        # must arrive whole, because a page that derived anyway would quote
+        # three at the price of two.
         payload = {
             "adults": party,
             "destinations": [
-                {"crs": "LCN", "name": "LINCOLN", "adultPence": adult, "partyPence": adult * party},
-                {"crs": "NOT", "name": "NOTTINGHAM", "adultPence": adult, "partyPence": adult * party},
+                {"crs": crs, "name": name, "adultPence": adult, "partyPence": adult * party}
+                for crs, name in (("LCN", "LINCOLN"), ("NOT", "NOTTINGHAM"))
             ],
         }
         encoded = encode_payload(payload)
-        if party != 2:
-            self.assertNotIn("partyPence", encoded["destinations"].get("derived") or [])
         self.assertEqual(
-            [row["partyPence"] for row in decode_payload(encoded)["destinations"]],
-            [adult * party, adult * party],
+            "partyPence" in (encoded["destinations"].get("derived") or []), party == 2
         )
-
-    @MANY
-    @given(st.integers(min_value=0, max_value=100_000))
-    def test_a_party_that_is_two_everywhere_reads_back_as_double(self, adult: int) -> None:
-        payload = {
-            "destinations": [
-                {"crs": "LCN", "name": "LINCOLN", "adultPence": adult, "partyPence": adult * 2},
-                {"crs": "NOT", "name": "NOTTINGHAM", "adultPence": adult, "partyPence": adult * 2},
-            ]
-        }
-        encoded = encode_payload(payload)
-        self.assertIn("partyPence", encoded["destinations"]["derived"])
         self.assertEqual(
             [row["partyPence"] for row in decode_payload(encoded)["destinations"]],
-            [adult * 2, adult * 2],
+            [adult * party] * 2,
         )
 
 

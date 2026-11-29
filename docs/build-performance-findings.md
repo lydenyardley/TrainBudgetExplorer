@@ -917,7 +917,9 @@ of the CPU in use by processes that are not this suite, so the swing is the
 desktop rather than the tests. The four property modules that joined the list in
 November cost **8.6 s** between them, so they are not what filled the margin:
 the suite has grown from the 300 tests the number was taken at to 373, and the
-same work takes 1.5 to 2x as long as it did on 25 October.
+same work takes 1.5 to 2x as long as it did on 25 October. The review that
+followed the measurement cut ten of the 373, so the live count is 363 and the
+seconds above are the ones that were run.
 
 A gate that flips on how busy the computer is answers a question about the
 desktop rather than about the change, so `FAST_CEILING` is the slowest run

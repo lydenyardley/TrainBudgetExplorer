@@ -15,7 +15,7 @@ import unittest
 from datetime import date
 from pathlib import Path
 
-from hypothesis import HealthCheck, assume, given, settings
+from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from trainbudget.feeds import make_synthetic_feed as feed
@@ -40,10 +40,14 @@ def _call() -> st.SearchStrategy[CallingPoint]:
 
 
 class CallingPointClockTest(unittest.TestCase):
+    # The four branches of the public-time rule, one test each, and both clocks
+    # asserted in every one: the set-down half alone is what the King's Cross to
+    # Leeds fix was, and a test of one clock per branch lets the other regress.
     @MANY
     @given(_call())
-    def test_a_set_down_only_call_cannot_be_boarded(self, call: CallingPoint) -> None:
+    def test_a_set_down_only_call_alights_at_its_arrival(self, call: CallingPoint) -> None:
         if call.public_arrival is not None and call.public_departure is None:
+            self.assertEqual(call.alight, call.public_arrival)
             self.assertIsNone(
                 call.board,
                 "a call that publishes only an arrival let a journey start there",
@@ -51,9 +55,10 @@ class CallingPointClockTest(unittest.TestCase):
 
     @MANY
     @given(_call())
-    def test_a_pick_up_only_call_cannot_be_alighted(self, call: CallingPoint) -> None:
+    def test_a_pick_up_only_call_boards_at_its_departure(self, call: CallingPoint) -> None:
         if call.public_departure is not None and call.public_arrival is None:
-            self.assertIsNone(call.alight)
+            self.assertEqual(call.board, call.public_departure)
+            self.assertIsNone(call.alight, "a pick-up-only call let a journey end there")
 
     @MANY
     @given(_call())
@@ -71,23 +76,14 @@ class CallingPointClockTest(unittest.TestCase):
             self.assertEqual(call.alight, call.arrival)
             self.assertEqual(call.board, call.departure)
 
-    @MANY
-    @given(_call())
-    def test_a_boarded_call_is_one_the_reader_can_use(self, call: CallingPoint) -> None:
-        # Whatever the fallback does, a clock the page prints is either a
-        # published time or a working one, never neither.
-        if call.board is not None:
-            self.assertIn(call.board, {call.public_departure, call.departure})
-        if call.alight is not None:
-            self.assertIn(call.alight, {call.public_arrival, call.arrival})
-
 
 @st.composite
 def _one_train(draw: st.DrawFn) -> tuple[int, int]:
-    departure = draw(st.integers(min_value=300, max_value=1200))
-    leg = draw(st.integers(min_value=1, max_value=200))
-    assume(departure + leg < 1440)
-    return departure, leg
+    # The day's last minute is 1439 and the bounds below cannot reach it:
+    # 1200 plus 200 is 1400, so every generated train arrives the same day.
+    return draw(st.integers(min_value=300, max_value=1200)), draw(
+        st.integers(min_value=1, max_value=200)
+    )
 
 
 class JourneyDurationTest(unittest.TestCase):

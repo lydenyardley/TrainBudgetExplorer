@@ -86,7 +86,7 @@ FAST_MODULES = (
 #: it. A5 of the 20 October 2026 audit asked for five minutes, and the number was
 #: 300 until 29 November 2026. The same suite measured 72.6 to 93.9 s on 24
 #: October 2026 and 137 to 182 s on 25 October, once the fare gate built its
-#: fixture three ways. With 373 tests, it measured
+#: fixture three ways. With 373 tests, 363 after the review cut ten, it measured
 #: 153, 270, 348 and 393 s on 29 November 2026, four runs of one unchanged tree.
 #: That swing is this desktop and whatever else is running on it -- the same 48
 #: tests took 5.9, 9.8 and 39.6 s within the hour -- so a gate that flips on it
