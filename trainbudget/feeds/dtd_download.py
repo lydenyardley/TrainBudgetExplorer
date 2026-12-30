@@ -49,6 +49,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Iterable, Iterator, TypeVar
 
+from trainbudget.atomic import replace_with_retry
+
 T = TypeVar("T")
 
 AUTH_URL = "https://opendata.nationalrail.co.uk/authenticate"
@@ -868,7 +870,7 @@ def _download_once(
             etag = _header(response, "ETag").strip()
             modified = _header(response, "Last-Modified").strip()
         info = validate_download(temporary, spec)
-        os.replace(temporary, destination)
+        replace_with_retry(temporary, destination)
         members = tuple(str(member) for member in info.get("members", ()))
         return DownloadResult(
             name=spec.name,
@@ -1167,7 +1169,7 @@ def write_manifest(results: Iterable[DownloadResult], output_root: str | Path) -
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(temporary, target)
+        replace_with_retry(temporary, target)
     finally:
         _remove_temp(temporary)
     return target
