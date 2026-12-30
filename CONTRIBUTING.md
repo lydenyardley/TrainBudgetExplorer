@@ -111,10 +111,13 @@ python -m tools.check_commit_message "$message" \
   --author "$(git log -1 --format='%cn <%ce>')"
 ```
 
-The deploy workflow runs it again over every commit the push adds, with both
-identities, as the backstop for a clone without the hook. The 41 commits that predate the grammar still fail it; they are
-left as they are, because rewriting published history to satisfy a linter is a
-worse trade than a linter the older history is honestly outside of.
+The commit-messages workflow runs it again over every commit the push adds, with
+both identities, as the backstop for a clone without the hook, and over a pull
+request title on every `pull_request` event, because a squash merge writes that
+title onto main as the commit subject. The 41 commits that predate the grammar
+still fail it; they are left as they are, because rewriting published history to
+satisfy a linter is a worse trade than a linter the older history is honestly
+outside of.
 
 ## Run the tests
 
@@ -140,7 +143,8 @@ exits 2 rather than passing. A `pip install` without write access to the machine
 ## The annotations and the suppressions are checked
 
 `python -m tools.check_types` runs mypy over the files whose own type errors are
-already zero and fails on a new one, and `--all` prints the census (350 errors in
+already zero and fails on a new one, and fails naming a file that type-checks
+clean and is missing from that list. `--all` prints the census (350 errors in
 29 of the 70 files, measured 15 October 2026) without failing on any of them.
 ADR-0072 says why it is a ratchet over the clean files rather than `--strict`
 over the tree. `tests/test_suppressions.py` holds the other half: every `# noqa`

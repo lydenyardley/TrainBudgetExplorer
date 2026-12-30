@@ -85,6 +85,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 
+from trainbudget.atomic import replace_with_retry
 from trainbudget.timetable.atoc_timetable import TimetableDb
 from trainbudget.build.build_workers import RESERVED_BYTES, free_memory_bytes
 
@@ -243,7 +244,7 @@ def save_progress(path: Path, progress: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(path.suffix + ".tmp")
     temporary.write_text(json.dumps(progress, indent=1, sort_keys=True), encoding="utf-8")
-    temporary.replace(path)
+    replace_with_retry(temporary, path)
 
 
 def _pair_key(origin: str, day: date) -> str:

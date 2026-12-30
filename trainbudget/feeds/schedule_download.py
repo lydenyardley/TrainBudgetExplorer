@@ -50,6 +50,7 @@ from pathlib import Path
 from typing import Callable, Iterator
 from urllib.parse import urlsplit, urlunsplit
 
+from trainbudget.atomic import replace_with_retry
 from trainbudget.timetable.atoc_timetable import CIF_HEADER_OFFSETS, CIF_RECORD_TYPES
 
 DEFAULT_OUT = "feeds/timetable-nwr/nwr-schedule.CIF.gz"
@@ -327,7 +328,7 @@ def download_one(
                     raise
                 time.sleep(_backoff_seconds(attempt))
         line = validate_download(temporary, shown=destination.name)
-        os.replace(temporary, destination)
+        replace_with_retry(temporary, destination)
     except BaseException:
         temporary.unlink(missing_ok=True)
         raise
