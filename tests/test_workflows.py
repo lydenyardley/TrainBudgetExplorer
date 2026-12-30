@@ -386,6 +386,10 @@ class CommitMessageCheckTest(unittest.TestCase):
     any other branch ran no check at all. That is also the case the checker has
     to read for itself: a branch's first push reports an all-zero before, and the
     ref is measured against origin/main instead.
+
+    A squash merge writes the pull request title onto main as the commit
+    subject. Pull request 5 landed with a title the grammar refuses, so the
+    title is checked on pull_request events as well.
     """
 
     def workflow(self) -> str:
@@ -402,6 +406,39 @@ class CommitMessageCheckTest(unittest.TestCase):
             'python -m tools.release.commits --before "${{ github.event.before }}"',
             text,
             "the step no longer passes the push's before, so the checker cannot tell a new ref from an update",
+        )
+        self.assertIn(
+            "github.event_name == 'push'",
+            text,
+            "the push job is not gated on a push, so a pull_request event would run it without github.event.before",
+        )
+
+    def test_a_pull_request_title_is_checked(self) -> None:
+        text = self.workflow()
+        self.assertIn(
+            "pull_request:",
+            text,
+            "the workflow does not run on pull_request, so a squash title is unchecked",
+        )
+        self.assertIn(
+            "edited",
+            text,
+            "a title edit does not re-run the check, so a conforming title can be changed before the squash",
+        )
+        self.assertIn(
+            "github.event.pull_request.title",
+            text,
+            "the title job does not read the pull request title",
+        )
+        self.assertIn(
+            "python -m tools.check_commit_message",
+            text,
+            "the title is not passed to tools.check_commit_message",
+        )
+        self.assertIn(
+            "github.event_name == 'pull_request'",
+            text,
+            "the title job is not gated on pull_request, so a push would run it without a title",
         )
 
     def test_the_clone_holds_the_base_and_the_added_commits(self) -> None:

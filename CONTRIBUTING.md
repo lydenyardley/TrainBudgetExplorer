@@ -111,10 +111,13 @@ python -m tools.check_commit_message "$message" \
   --author "$(git log -1 --format='%cn <%ce>')"
 ```
 
-The deploy workflow runs it again over every commit the push adds, with both
-identities, as the backstop for a clone without the hook. The 41 commits that predate the grammar still fail it; they are
-left as they are, because rewriting published history to satisfy a linter is a
-worse trade than a linter the older history is honestly outside of.
+The commit-messages workflow runs it again over every commit the push adds, with
+both identities, as the backstop for a clone without the hook, and over a pull
+request title on every `pull_request` event, because a squash merge writes that
+title onto main as the commit subject. The 41 commits that predate the grammar
+still fail it; they are left as they are, because rewriting published history to
+satisfy a linter is a worse trade than a linter the older history is honestly
+outside of.
 
 ## Run the tests
 

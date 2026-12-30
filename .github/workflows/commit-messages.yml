@@ -3,12 +3,19 @@
 # nothing, and a branch's first push is where github.event.before is all zeros:
 # `tools.release.commits` reads that value itself and measures the ref against
 # origin/main, so this file passes the event's before through unchanged.
+#
+# A squash merge writes the pull request title onto main as the commit subject.
+# Pull request 5 landed that way with a title the grammar refuses, so the title
+# is checked on every pull_request event, including edited, before a squash can
+# land it.
 
 name: commit messages
 
 on:
   push:
     branches: ["**"]
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
 
 permissions:
   contents: read
@@ -17,8 +24,10 @@ jobs:
   messages:
     runs-on: ubuntu-latest
     # A deleted branch arrives as a push whose ref no longer exists, so there is
-    # nothing to check out and no commit to read.
-    if: ${{ !github.event.deleted }}
+    # nothing to check out and no commit to read. A pull request is not a push:
+    # github.event.before is missing, and the title job is the check that event
+    # needs.
+    if: ${{ github.event_name == 'push' && !github.event.deleted }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,3 +41,18 @@ jobs:
 
       - name: Check the commit messages this push added
         run: python -m tools.release.commits --before "${{ github.event.before }}"
+
+  title:
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'pull_request' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check the pull request title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: printf '%s\n' "$PR_TITLE" | python -m tools.check_commit_message
