@@ -140,7 +140,8 @@ exits 2 rather than passing. A `pip install` without write access to the machine
 ## The annotations and the suppressions are checked
 
 `python -m tools.check_types` runs mypy over the files whose own type errors are
-already zero and fails on a new one, and `--all` prints the census (350 errors in
+already zero and fails on a new one, and fails naming a file that type-checks
+clean and is missing from that list. `--all` prints the census (350 errors in
 29 of the 70 files, measured 15 October 2026) without failing on any of them.
 ADR-0072 says why it is a ratchet over the clean files rather than `--strict`
 over the tree. `tests/test_suppressions.py` holds the other half: every `# noqa`

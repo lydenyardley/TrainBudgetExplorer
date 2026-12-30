@@ -53,13 +53,22 @@ class ErrorsInTest(unittest.TestCase):
 
 
 class VerdictTest(unittest.TestCase):
-    def check(self, result: tuple[int, str] | None, argv: list[str] | None = None) -> tuple[int, str]:
+    def check(
+        self,
+        result: tuple[int, str] | None,
+        argv: list[str] | None = None,
+        files: list[str] | None = None,
+    ) -> tuple[int, str]:
         # Standard error as well as standard output: a check that could not run
         # says why on the error stream, which is where a reader looks for it.
+        # sources() is the real tree, and a mock report that names one error
+        # would otherwise call every other source clean and unlisted.
         buffer = io.StringIO()
-        with mock.patch.object(check_types, "run_mypy", return_value=result):
-            with contextlib.redirect_stdout(buffer), contextlib.redirect_stderr(buffer):
-                code = check_types.check(Path("."), bool(argv))
+        listed = list(check_types.CLEAN) if files is None else files
+        with mock.patch.object(check_types, "sources", return_value=listed):
+            with mock.patch.object(check_types, "run_mypy", return_value=result):
+                with contextlib.redirect_stdout(buffer), contextlib.redirect_stderr(buffer):
+                    code = check_types.check(Path("."), bool(argv))
         return code, buffer.getvalue()
 
     def test_an_error_in_a_listed_file_fails(self) -> None:
@@ -70,13 +79,30 @@ class VerdictTest(unittest.TestCase):
         self.assertIn("trainbudget/build/build_demo_page.py", said)
 
     def test_an_error_in_a_file_that_is_not_listed_does_not_fail(self) -> None:
-        # A path outside the roots the ratchet reads can never be on the clean
-        # list, so this tests the branch without a module joining it later.
+        # A dirty file that is not on the list is the ratchet's remaining work,
+        # not a regression: failing on it would mean the check cannot land
+        # until every pre-existing error is gone.
+        dirty = "tools/check_fare_rate.py"
         code, said = self.check(
-            report("docs/not_on_the_clean_list.py:1: error: nope  [misc]")
+            report(f"{dirty}:1: error: nope  [misc]"),
+            files=[*check_types.CLEAN, dirty],
         )
         self.assertEqual(code, 0)
         self.assertIn("no type error", said)
+
+    def test_a_clean_file_missing_from_the_list_fails_and_names_it(self) -> None:
+        missing = "trainbudget/atomic.py"
+        listed = tuple(name for name in check_types.CLEAN if name != missing)
+        # One dirty file so the mock is not a mypy that reported nothing.
+        dirty = "tools/check_fare_rate.py"
+        with mock.patch.object(check_types, "CLEAN", listed):
+            code, said = self.check(
+                report(f"{dirty}:1: error: nope  [misc]"),
+                files=[*listed, missing, dirty],
+            )
+        self.assertEqual(code, 1)
+        self.assertIn(missing, said)
+        self.assertIn("missing from the clean list", said)
 
     def test_a_mypy_that_is_not_installed_says_so(self) -> None:
         code, said = self.check(None)
@@ -92,6 +118,7 @@ class VerdictTest(unittest.TestCase):
         code, said = self.check(
             report("trainbudget/fares/atoc_fares_loader.py:1: error: nope  [misc]"),
             argv=["--all"],
+            files=[*check_types.CLEAN, "tools/check_fare_rate.py"],
         )
         self.assertEqual(code, 0)
         self.assertIn("1 file(s) with errors of their own", said)
@@ -107,6 +134,20 @@ class CleanListTest(unittest.TestCase):
     def test_the_list_is_a_subset_of_the_files_the_check_reads(self) -> None:
         listed = set(check_types.sources(check_types.ROOT))
         self.assertTrue(set(check_types.CLEAN) <= listed)
+
+    def test_the_list_holds_every_file_the_census_found_clean(self) -> None:
+        # The 30 December 2026 census: 35 files already type-checked clean and
+        # were not on the list, so a later error in one of them would have
+        # passed. Completeness is the check's own job; this holds the list the
+        # day it grew.
+        self.assertEqual(len(check_types.CLEAN), 65)
+        for name in (
+            "trainbudget/atomic.py",
+            "tools/test_check_types.py",
+            "tools/__init__.py",
+        ):
+            with self.subTest(name=name):
+                self.assertIn(name, check_types.CLEAN)
 
     def test_no_generated_directory_is_read(self) -> None:
         for name in check_types.sources(check_types.ROOT):
